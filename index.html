@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Catch the Ball — Dzire & Pikachoo</title>
+  <style>
+    *{box-sizing:border-box}
+    body{
+      margin:0; padding:0; overflow:hidden;
+      background:#111; color:#fff; font-family:Arial,Helvetica,sans-serif;
+      text-align:center;
+    }
+    h1{margin:12px 0 4px; color:cyan}
+    #hud{display:flex; gap:14px; justify-content:center; align-items:center; font-size:18px}
+    #ball{
+      position:absolute; width:64px; height:64px; border-radius:50%;
+      background: radial-gradient(circle, yellow 0%, orange 60%, #b66a00 100%);
+      box-shadow:0 0 22px gold; cursor:pointer; user-select:none;
+      transform: translate(-50%,-50%);
+    }
+    footer{
+      position:fixed; bottom:10px; left:0; right:0; font-weight:700; font-size:18px; letter-spacing:1px
+    }
+    .dzire{
+      background:linear-gradient(90deg, red, orange, yellow, lime, cyan, blue, violet, red);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+      background-size:400%; animation:rainbow 5s linear infinite;
+      text-shadow:0 0 10px rgba(255,255,255,.7)
+    }
+    .pikachoo{
+      color:rgb(241, 239, 237);
+      text-shadow:0 0 6px yellow, 0 0 14px orange, 0 0 28px red, 0 0 40px darkred;
+      animation:flicker 1s infinite alternate;
+    }
+    @keyframes rainbow{
+      0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%}
+    }
+    @keyframes flicker{
+      from{ text-shadow:0 0 5px yellow,0 0 15px orange,0 0 30px red }
+      to  { text-shadow:0 0 10px yellow,0 0 25px orange,0 0 40px red }
+    }
+
+    /* Start Overlay */
+    #overlay{
+      position:fixed; inset:0; background:rgba(0,0,0,.85);
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:20px;
+    }
+    #startBtn{
+      border:none; padding:14px 22px; border-radius:12px; font-size:18px; font-weight:700; cursor:pointer;
+      background:linear-gradient(90deg,#00e5ff,#00ff95); color:#002b2b; box-shadow:0 6px 20px rgba(0,255,200,.35)
+    }
+    #startBtn:active{transform:scale(.98)}
+    .tip{opacity:.8; font-size:14px}
+  </style>
+</head>
+<body>
+  <h1>Catch the Ball 🎯</h1>
+  <div id="hud">
+    <div id="score">Score: 0</div>
+    <div id="highScore">High Score: 0</div>
+    <div id="timer">Time Left: 30s</div>
+  </div>
+
+  <div id="ball" aria-label="tap the ball" role="button"></div>
+
+  <footer>✨ Game Created by <span class="dzire">Dzire</span> & <span class="pikachoo">Pikachoo</span> ✨</footer>
+
+  <!-- Background Music (soft) -->
+  <audio id="bgMusic" loop>
+    <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg" />
+  </audio>
+  <!-- Click / Pika sound -->
+  <audio id="pikaSound">
+    <source src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg" type="audio/ogg" />
+  </audio>
+
+  <!-- Start overlay -->
+  <div id="overlay">
+    <h2>Ready, Dzire & Pikachoo? ⚡</h2>
+    <button id="startBtn">Start Game</button>
+    <div class="tip">Tip: Ball par tap karo — har hit = +1 score</div>
+  </div>
+
+  <script>
+    const ball = document.getElementById("ball");
+    const scoreEl = document.getElementById("score");
+    const hiEl = document.getElementById("highScore");
+    const timerEl = document.getElementById("timer");
+    const overlay = document.getElementById("overlay");
+    const startBtn = document.getElementById("startBtn");
+    const bg = document.getElementById("bgMusic");
+    const pika = document.getElementById("pikaSound");
+
+    let score = 0, highScore = 0, timeLeft = 30, gameOver = true, tick;
+
+    function clamp(val, min, max){ return Math.min(max, Math.max(min, val)); }
+
+    function moveBall(speedBoost=0){
+      const w = window.innerWidth, h = window.innerHeight;
+      const pad = 50; // keep inside screen
+      const x = clamp(Math.random()*(w - pad*2) + pad, pad, w - pad);
+      const y = clamp(Math.random()*(h - pad*2) + pad, pad+70, h - pad-40);
+      ball.style.left = x + "px";
+      ball.style.top  = y + "px";
+      // optional: quick hop animation via scale
+      ball.style.transition = "transform .08s";
+      ball.style.transform = "translate(-50%,-50%) scale(1.06)";
+      setTimeout(()=> ball.style.transform = "translate(-50%,-50%) scale(1)", 90);
+    }
+
+    function updateHUD(){
+      scoreEl.textContent = "Score: " + score;
+      hiEl.textContent = "High Score: " + highScore;
+      timerEl.textContent = "Time Left: " + timeLeft + "s";
+    }
+
+    function endGame(){
+      clearInterval(tick);
+      gameOver = true;
+      bg.pause();
+      if(score > highScore){ highScore = score; }
+      updateHUD();
+      alert((score >= highScore ? "🎉 New High Score: " : "⏳ Time Over! Your Score: ") + score + " | Created by Dzire & Pikachoo");
+      overlay.style.display = "flex";
+    }
+
+    function startGame(){
+      score = 0; timeLeft = 30; gameOver = false;
+      updateHUD();
+      overlay.style.display = "none";
+      try{ bg.volume = 0.30; bg.currentTime = 0; bg.play().catch(()=>{});}catch(e){}
+      moveBall();
+      clearInterval(tick);
+      tick = setInterval(()=>{
+        if(timeLeft>0){
+          timeLeft--;
+          // difficulty: speed up after 20/10 sec
+          moveBall();
+          if(timeLeft <= 10) moveBall();
+          updateHUD();
+        }else{
+          endGame();
+        }
+      },1000);
+    }
+
+    // User gesture to start
+    startBtn.addEventListener("click", startGame);
+
+    // Scoring
+    function onHit(){
+      if(gameOver) return;
+      score++;
+      updateHUD();
+      try{ pika.currentTime = 0; pika.volume = 0.8; pika.play().catch(()=>{});}catch(e){}
+      moveBall();
+    }
+    ball.addEventListener("click", onHit);
+    ball.addEventListener("touchstart", (e)=>{ e.preventDefault(); onHit(); }, {passive:false});
+
+    // Initial placement
+    moveBall();
+    updateHUD();
+
+    // Resize safety
+    window.addEventListener("resize", ()=>{ if(!gameOver) moveBall(); });
+  </script>
+</body>
+</html>
